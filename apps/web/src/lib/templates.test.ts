@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatLastUsed,
   type RawTemplateDetail,
   type RawTemplateExercise,
   toTemplateDetail,
@@ -133,5 +134,31 @@ describe("toTemplateDetail", () => {
     expect(result.exerciseCount).toBe(0);
     expect(result.name).toBe("Push Day");
     expect(result.category).toBe("Push");
+  });
+});
+
+describe("formatLastUsed", () => {
+  const today = "2026-12-06";
+
+  it("says never used for null", () => {
+    expect(formatLastUsed(null, today)).toBe("nie genutzt");
+  });
+
+  it("says today and yesterday in words", () => {
+    expect(formatLastUsed("2026-12-06T08:00:00Z", today)).toBe("zuletzt heute");
+    expect(formatLastUsed("2026-12-05T08:00:00Z", today)).toBe("zuletzt gestern");
+  });
+
+  it("shows an older day as a short date", () => {
+    expect(formatLastUsed("2026-12-04T18:00:00Z", today)).toBe("zuletzt 4. Dez");
+  });
+
+  it("adds the year for a day in another year", () => {
+    expect(formatLastUsed("2025-11-20T18:00:00Z", today)).toBe("zuletzt 20. Nov 2025");
+  });
+
+  it("takes the day in Berlin time, not UTC", () => {
+    // 23:30 UTC on 4 Dec is 00:30 on 5 Dec in Berlin: that is yesterday.
+    expect(formatLastUsed("2026-12-04T23:30:00Z", today)).toBe("zuletzt gestern");
   });
 });

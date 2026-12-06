@@ -1,8 +1,11 @@
 import {
+  addDays,
+  formatPerformedOnInYear,
   sortTemplates,
   type TemplateDetail,
   type TemplateExercise,
   type TemplateSummary,
+  todayInAppTimezone,
 } from "@gymtrack/core";
 
 /**
@@ -87,4 +90,20 @@ export function toTemplateDetail(row: RawTemplateDetail): TemplateDetail {
 function compareStrings(a: string, b: string): number {
   if (a === b) return 0;
   return a < b ? -1 : 1;
+}
+
+/**
+ * The right-hand label of a template row: "zuletzt heute", "zuletzt gestern",
+ * "zuletzt 4. Dez" (with the year when it is not this year), or "nie genutzt".
+ *
+ * `lastUsedAt` is a timestamp; its calendar day is taken in the app timezone,
+ * the same way `today` is, so a late-evening start is not shown as tomorrow.
+ */
+export function formatLastUsed(lastUsedAt: string | null, today: string): string {
+  if (!lastUsedAt) return "nie genutzt";
+
+  const usedOn = todayInAppTimezone(new Date(lastUsedAt));
+  if (usedOn === today) return "zuletzt heute";
+  if (usedOn === addDays(today, -1)) return "zuletzt gestern";
+  return `zuletzt ${formatPerformedOnInYear(usedOn, today)}`;
 }
