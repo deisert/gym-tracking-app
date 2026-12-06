@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Steps use checkbox (`- [ ]`) syntax for tracking. Implement task by task, in order. Each task names the interfaces it produces for later tasks.
 
-**Status:** planned, not implemented.
+**Status:** Task 1 implemented (2026-12-06). Tasks 2–7 planned. Deviations are in "Implementation notes" at the end.
 
 **Goal:** The user defines templates ("Push Day", "Legs") that hold an ordered list of exercises. On the Verlauf screen, one tap on a template starts a workout that already contains these exercises, with no sets. The existing ghost values (last session per exercise) then show what to lift, so no exercise has to be picked by hand.
 
@@ -51,18 +51,20 @@ Failure modes the unit tests cannot reach, each pinned by a manual check in Task
 - Tables `workout_templates`, `workout_template_exercises`.
 - RPC `start_workout_from_template(p_template_id uuid, p_performed_on date) returns uuid` (the new workout id).
 
-- [ ] **Step 1: Tables**
+- [x] **Step 1: Tables**
 
 ```sql
 create table workout_templates (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  name text not null check (char_length(name) between 1 and 60),
+  name text not null check (char_length(btrim(name)) between 1 and 60),
   category text check (category is null or char_length(category) <= 60),
   last_used_at timestamptz,
-  created_at timestamptz not null default now(),
-  unique (user_id, name)
+  created_at timestamptz not null default now()
 );
+
+create unique index workout_templates_user_name_key
+  on workout_templates (user_id, lower(name));
 
 create table workout_template_exercises (
   id uuid primary key default gen_random_uuid(),
@@ -78,9 +80,9 @@ create index on workout_template_exercises (template_id, position);
 create index on workout_template_exercises (exercise_id);
 ```
 
-- [ ] **Step 2: RLS** — copy the pattern of `own workouts` / `own workout_exercises` from `20260817000001_init.sql`. The child policy must also check that the exercise belongs to the caller (`exists (select 1 from exercises e where e.id = exercise_id and e.user_id = auth.uid())` in `with check`), otherwise a crafted insert could link a stranger's exercise.
+- [x] **Step 2: RLS** — copy the pattern of `own workouts` / `own workout_exercises` from `20260817000001_init.sql`. The child policy must also check that the exercise belongs to the caller (`exists (select 1 from exercises e where e.id = exercise_id and e.user_id = auth.uid())` in `with check`), otherwise a crafted insert could link a stranger's exercise.
 
-- [ ] **Step 3: Start function** — `security invoker`, so RLS still applies. Steps inside one transaction:
+- [x] **Step 3: Start function** — `security invoker`, so RLS still applies. Steps inside one transaction:
   1. Load the template; `raise exception` if not found (covers a foreign id).
   2. Insert into `workouts` (`user_id = auth.uid()`, `performed_on = p_performed_on`, `category = coalesce(nullif(category, ''), name)`).
   3. Insert into `workout_exercises` from `workout_template_exercises` joined to `exercises` where `is_archived = false`, keeping `position`. The existing `on_workout_exercise_added` trigger updates `last_picked_at` on its own.
@@ -89,9 +91,9 @@ create index on workout_template_exercises (exercise_id);
 
   Add `revoke execute ... from anon, public` and `grant execute ... to authenticated`, and a comment on why (see the note in `20260915203912_exercise_last_picked_at.sql`).
 
-- [ ] **Step 4: Check** — apply on a local Supabase (`supabase db reset`), then in SQL as a test user: create a template with 3 exercises, archive one, call the function, confirm 1 workout with 2 exercises in order. Call it with another user's template id and confirm the error.
+- [x] **Step 4: Check** — `supabase/checks/workout_templates.sql` (self-aborting, same pattern as `dashboard_views.sql`). Before the first deploy, run it once in the Supabase SQL editor and expect `ERROR: WORKOUT_TEMPLATE_CHECKS_PASSED`. What it proves, as a test user: create a template with 3 exercises, archive one, call the function, confirm 1 workout with 2 exercises in order. Call it with another user's template id and confirm the error.
 
-- [ ] **Step 5: Commit** — `feat(templates): tables, RLS and start function`.
+- [x] **Step 5: Commit** — `feat(templates): tables, RLS and start function`.
 
 ---
 
@@ -219,3 +221,16 @@ Vorlagen verwalten                  ← link to /templates
 - "Als Vorlage speichern" on a finished workout, to create a template from a real session in one tap.
 - Target sets × reps per template exercise.
 - Supersets in templates (needs `superset_group`, see `FEATURE_BACKLOG.md`).
+
+---
+
+## Implementation notes
+
+**Task 1 (2026-12-06)**
+
+- **Name uniqueness is case-insensitive.** A unique index on `(user_id, lower(name))` replaces `unique (user_id, name)`, for the same reason as exercise names (CONCEPT.md §2.5). The `23505` handling in Task 4 stays the same.
+- **Blank names are refused by the database too** (`char_length(btrim(name))`), not only by the Zod schema.
+- **The start function refuses a null date** (`22004`) instead of falling back to `current_date`, which is UTC and would file a late-evening workout under the next day.
+- **Positions are renumbered 0..n-1** when the workout starts, so a skipped archived exercise leaves no gap.
+- **Verified locally:** all migrations applied in order on a fresh Postgres 16 with a minimal Supabase stand-in (`auth.uid()`, `anon` / `authenticated` roles, default grants). 13 behaviour and security tests passed with two real users, including "a user cannot link another user's exercise into their own template", which the self-aborting check cannot cover (the stranger has no `auth.users` row). The check fails as expected when RLS on `workout_templates` is switched off.
+- **Not yet done:** the migration is not applied to the Supabase project, and the check has not run there (the Supabase connection from this session failed). Do both before Task 4 is deployed.
