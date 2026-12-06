@@ -50,6 +50,34 @@ export type WorkoutDetail = {
   exercises: WorkoutExerciseDetail[];
 };
 
+/**
+ * A workout template as the quick-start chips and the template list show it.
+ * `lastUsedAt` mirrors `workout_templates.last_used_at` (ISO timestamp, null =
+ * never started); `exerciseCount` counts archived exercises too, since the
+ * editor still lists them.
+ */
+export type TemplateSummary = {
+  id: string;
+  name: string;
+  category: string | null;
+  exerciseCount: number;
+  lastUsedAt: string | null;
+};
+
+/** One row of a template's exercise list. `id` is the `workout_template_exercises` row. */
+export type TemplateExercise = {
+  id: string;
+  exerciseId: string;
+  name: string;
+  position: number;
+  /** Archived exercises stay in the template but are skipped when a workout starts. */
+  isArchived: boolean;
+};
+
+export type TemplateDetail = TemplateSummary & {
+  exercises: TemplateExercise[];
+};
+
 /** One Monday-start week from `v_weekly_stats`. Weeks without a trained workout have no row. */
 export type WeekStat = {
   weekStart: string; // "YYYY-MM-DD", always a Monday
