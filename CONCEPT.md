@@ -52,7 +52,7 @@ Your project goal mentions tracking visit frequency. Dashboard gets two halves:
 
 **In:** Email/password auth (Supabase), workout CRUD, exercise library CRUD (archive not delete), set logging with ghost values, per-exercise effort + note, variation attributes, dashboard (frequency + per-exercise progress), mobile-first UI.
 
-**Out (v2+):** workout templates/routines, notes-file import (build as a script once schema is stable), rest timer, PWA/offline sync, body weight tracking, social/sharing, supersets as a first-class concept (ordering + notes cover it in v1).
+**Out (v2+):** ~~workout templates/routines~~ (✅ done 2026-12-06, see `docs/superpowers/plans/2026-12-06-workout-templates.md`), notes-file import (build as a script once schema is stable), rest timer, PWA/offline sync, body weight tracking, social/sharing, supersets as a first-class concept (ordering + notes cover it in v1).
 
 ## 4. Data model (Supabase / Postgres)
 

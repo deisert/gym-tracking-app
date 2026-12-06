@@ -8,7 +8,7 @@ Companion to `CONCEPT.md`. These are post-v1 ideas — nothing here blocks the v
 
 | # | Idea | Description | Impact | Effort |
 |---|------|-------------|--------|--------|
-| 1 | **Workout templates / routines** | One tap starts "Push Day" pre-filled with exercises and last session's weights. Attaches to the existing `category` field. Biggest retention lever. | H | M |
+| 1 | ~~**Workout templates / routines**~~ ✅ done 2026-12-06 | One tap starts "Push Day" pre-filled with exercises and last session's weights. Attaches to the existing `category` field. Biggest retention lever. See `docs/superpowers/plans/2026-12-06-workout-templates.md`. | H | M |
 | 2 | ~~**Notes-file import**~~ ✅ done 2026-09-25 | Parse the existing notes file to backfill history; makes the dashboard valuable from day one. See `docs/superpowers/specs/2026-09-24-notes-import-design.md`. | H | M |
 | 3 | **Progression hints** | "Last 3 sessions at 80×8 → try 82.5" based on simple double-progression rules over recent sets. | M | M |
 | 4 | ~~**PR detection & celebration**~~ ✅ done 2026-10-29 | Auto-detect weight / rep / est-1RM PRs at set entry; small celebratory moment in the UI. | M | L |
@@ -38,7 +38,7 @@ Companion to `CONCEPT.md`. These are post-v1 ideas — nothing here blocks the v
 
 | Rank | Idea | Why | Quick win? |
 |------|------|-----|------------|
-| 1 | Workout templates | Directly removes the most friction from the actual weekly routine | No |
+| 1 | ~~Workout templates~~ ✅ done 2026-12-06 | Directly removes the most friction from the actual weekly routine | No |
 | 2 | ~~Notes-file import~~ ✅ done 2026-09-25 | Instantly makes dashboards meaningful; the data already exists | No |
 | 3 | ~~Rest timer + PR detection~~ ✅ done 2026-10-29 | Two small features that make daily logging feel great | Yes |
 | 4 | PWA + offline queue | Reliability is existential for an in-gym tool | No |
