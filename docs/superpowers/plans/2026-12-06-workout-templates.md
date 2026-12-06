@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Steps use checkbox (`- [ ]`) syntax for tracking. Implement task by task, in order. Each task names the interfaces it produces for later tasks.
 
-**Status:** Tasks 1–2 implemented (2026-12-06). Tasks 3–7 planned. Deviations are in "Implementation notes" at the end.
+**Status:** Tasks 1–3 implemented (2026-12-06). Tasks 4–7 planned. Deviations are in "Implementation notes" at the end.
 
 **Goal:** The user defines templates ("Push Day", "Legs") that hold an ordered list of exercises. On the Verlauf screen, one tap on a template starts a workout that already contains these exercises, with no sets. The existing ghost values (last session per exercise) then show what to lift, so no exercise has to be picked by hand.
 
@@ -126,8 +126,8 @@ create index on workout_template_exercises (exercise_id);
 - `listTemplates(): Promise<TemplateSummary[]>` — one query with `workout_template_exercises ( id )` nested for the count, result through `sortTemplates`.
 - `getTemplateDetail(id: string): Promise<TemplateDetail | null>` — nested select with `exercises ( id, name, is_archived )`, sorted by `position`.
 
-- [ ] **Step 1:** Implement both. Log errors with `console.error` like `lib/data/workouts.ts`; return `[]` / `null` on failure.
-- [ ] **Step 2: Commit** — `feat(templates): data access`.
+- [x] **Step 1:** Implement both. Log errors with `console.error` like `lib/data/workouts.ts`; return `[]` / `null` on failure.
+- [x] **Step 2: Commit** — `feat(templates): data access`.
 
 ---
 
@@ -156,14 +156,14 @@ create index on workout_template_exercises (exercise_id);
 ### Task 5: Template list and editor UI
 
 **Files:**
-- Create: `apps/web/src/app/templates/page.tsx` — list of templates (name, category, "5 Übungen"), "Neue Vorlage" button, swipe-to-delete with the existing `SwipeableRow`.
+- Create: `apps/web/src/app/templates/page.tsx` — list of templates (name, category, "5 Übungen", and on the right "zuletzt 4. Dez" / "nie genutzt" from `lastUsedAt`), "Neue Vorlage" button, swipe-to-delete with the existing `SwipeableRow`.
 - Create: `apps/web/src/app/templates/[id]/page.tsx` — server component: loads `getTemplateDetail` and `listExercises`, `notFound()` if null.
 - Create: `apps/web/src/components/templates/template-editor.tsx` — client component:
   - Name and category inputs, saved on blur (same pattern as `WorkoutHeader`).
   - Ordered exercise list. Each row: name, ↑ / ↓ buttons (`min-h-12`, `aria-label` "Nach oben" / "Nach unten"), remove button. Archived rows greyed out with "archiviert".
   - "Übung hinzufügen" opens the exercise selection (see next file).
   - Optimistic order change with `moveItem`; on failure, revert and show the error under the list.
-- Create: `apps/web/src/components/templates/template-exercise-picker.tsx` — a copy of the dialog part of `ExercisePicker`, but it calls `addTemplateExercise`, stays open after each add (for fast multi-select), and hides exercises that are already in the template. If the copy grows past ~30 shared lines, extract the shared search list from `ExercisePicker` into `components/workout/exercise-search-list.tsx` instead.
+- Create: `apps/web/src/components/templates/template-exercise-picker.tsx` — a copy of the dialog part of `ExercisePicker`, but it calls `addTemplateExercise`, stays open after each add (for fast multi-select), hides exercises that are already in the template, and shows a live counter ("3 Übungen hinzugefügt", `aria-live="polite"`) next to a "Fertig" button that closes it. If the copy grows past ~30 shared lines, extract the shared search list from `ExercisePicker` into `components/workout/exercise-search-list.tsx` instead.
 - The entry point to `/templates` is the link "Vorlagen verwalten" under the quick-start chips (Task 6). No new bottom tab.
 
 - [ ] **Step 1:** List page and "Neue Vorlage" (creates with name "Neue Vorlage", then opens the editor with the name field focused; a second one gets "Neue Vorlage 2").
@@ -241,3 +241,10 @@ Vorlagen verwalten                  ← link to /templates
 - **Name and category are capped at 40 in Zod**, not 60 as in the database. Starting a template copies the category (or the name) into `workouts.category`, and `workoutMetaSchema` caps that at 40. A 41–60 character value would start fine and then make every later header edit of that workout fail. The database check stays at 60; the app is the stricter gate, as for `workouts.category`.
 - **Added `nextTemplateName`** (not in the original interface list) so the "Neue Vorlage 2" rule from Task 5 is a tested pure function.
 - **Typecheck note:** in a fresh checkout `apps/web` fails `tsc` with `Cannot find name 'LayoutProps'` until `npx next typegen` (or `next dev` / `next build`) has generated the route types. This was already so before this work.
+
+**Task 3 (2026-12-06)**
+
+- **The mapping is split from the queries**, like `exercise-detail`: pure `toTemplateSummaries` / `toTemplateDetail` in `apps/web/src/lib/templates.ts` (8 tests), and the `server-only` queries in `apps/web/src/lib/data/templates.ts`.
+- **The editor order matches the start function exactly** (position, then `created_at`, then `id`), so the editor never shows an order that the started workout would not have.
+- **Embeds checked against the real schema:** each nested select follows exactly one foreign key (`workout_template_exercises_template_id_fkey`, `workout_template_exercises_exercise_id_fkey`), so PostgREST resolves them without ambiguity.
+- **Task 5 picks up two details from the design overview:** "zuletzt …" on the template list, and the add counter with a "Fertig" button in the exercise picker.
