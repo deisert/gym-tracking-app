@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Steps use checkbox (`- [ ]`) syntax for tracking. Implement task by task, in order. Each task names the interfaces it produces for later tasks.
 
-**Status:** Tasks 1–6 implemented (2026-12-06). Task 7 (manual QA on staging, docs) open. Deviations are in "Implementation notes" at the end.
+**Status:** implemented (2026-12-06). Manual QA passed on the branch preview; release goes through `staging`. Deviations are in "Implementation notes" at the end.
 
 **Goal:** The user defines templates ("Push Day", "Legs") that hold an ordered list of exercises. On the Verlauf screen, one tap on a template starts a workout that already contains these exercises, with no sets. The existing ghost values (last session per exercise) then show what to lift, so no exercise has to be picked by hand.
 
@@ -198,9 +198,9 @@ Vorlagen verwalten                  ← link to /templates
 
 ### Task 7: Manual QA and docs
 
-- [ ] **Step 1:** Run the manual test checklist below on a phone (or the iPhone emulation in Chromium) against a preview deployment.
-- [ ] **Step 2:** `FEATURE_BACKLOG.md`: mark product idea #1 and rank #1 as done with the date and a link to this plan. `CONCEPT.md` §3: move templates from "Out (v2+)" to done.
-- [ ] **Step 3: Commit** — `docs(templates): mark templates done`.
+- [x] **Step 1:** Run the manual test checklist below on a phone (or the iPhone emulation in Chromium) against a preview deployment.
+- [x] **Step 2:** `FEATURE_BACKLOG.md`: mark product idea #1 and rank #1 as done with the date and a link to this plan. `CONCEPT.md` §3: move templates from "Out (v2+)" to done.
+- [x] **Step 3: Commit** — `docs(templates): mark templates done`.
 
 **Manual test checklist**
 
@@ -257,3 +257,8 @@ Vorlagen verwalten                  ← link to /templates
 - **Creating a new exercise from the template picker** refuses one that is already in the template, before the insert.
 - **Task 6 uses a new `WorkoutStarter`** on Verlauf instead of `StartWorkoutButton`: the button and the chips share one transition, so no second start can happen while one is in flight. The dashboard keeps `StartWorkoutButton`.
 - **Not checked in a browser in this session:** the session has no login to the app. The checklist in Task 7 runs on the staging preview.
+
+**Task 7 (2026-12-06)**
+
+- **Manual QA ran on the Vercel preview of the feature branch**, not on staging: the user tested create, edit, reorder, the picker, quick start, "zuletzt heute" and delete, and confirmed with "passt". The preview uses the shared production database.
+- **Release path:** PR from the feature branch to `staging`, then `staging` → `main`, then `git push origin origin/main:staging` (`AGENTS.md`).
