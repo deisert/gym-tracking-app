@@ -7,3 +7,4 @@ export * from "./workout-summary";
 export * from "./pwa";
 export * from "./records";
 export * from "./rest-timer";
+export * from "./templates";

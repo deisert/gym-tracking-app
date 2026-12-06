@@ -48,3 +48,24 @@ export const workoutMetaSchema = z.object({
 export type WorkoutMeta = z.infer<typeof workoutMetaSchema>;
 
 export const restTimerEnabledSchema = z.boolean();
+
+/**
+ * Name and category of a workout template.
+ *
+ * Both are capped at 40, not at the database's 60: starting a template copies
+ * the category (or, with none, the name) into `workouts.category`, and
+ * `workoutMetaSchema` caps that at 40. A longer value would start fine and then
+ * make every later edit of that workout's header fail validation.
+ *
+ * A blank category becomes null, so the start function falls back to the name.
+ */
+export const templateMetaSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  category: z
+    .string()
+    .trim()
+    .max(40)
+    .nullable()
+    .transform((value) => (value ? value : null)),
+});
+export type TemplateMeta = z.infer<typeof templateMetaSchema>;

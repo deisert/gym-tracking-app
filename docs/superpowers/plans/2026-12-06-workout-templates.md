@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Steps use checkbox (`- [ ]`) syntax for tracking. Implement task by task, in order. Each task names the interfaces it produces for later tasks.
 
-**Status:** Task 1 implemented (2026-12-06). Tasks 2–7 planned. Deviations are in "Implementation notes" at the end.
+**Status:** Tasks 1–2 implemented (2026-12-06). Tasks 3–7 planned. Deviations are in "Implementation notes" at the end.
 
 **Goal:** The user defines templates ("Push Day", "Legs") that hold an ordered list of exercises. On the Verlauf screen, one tap on a template starts a workout that already contains these exercises, with no sets. The existing ghost values (last session per exercise) then show what to lift, so no exercise has to be picked by hand.
 
@@ -106,13 +106,14 @@ create index on workout_template_exercises (exercise_id);
 **Interfaces produced:**
 - `type TemplateSummary = { id; name; category: string | null; exerciseCount: number; lastUsedAt: string | null }`
 - `type TemplateDetail = TemplateSummary & { exercises: { id; exerciseId; name; position; isArchived: boolean }[] }`
-- `templateMetaSchema` (Zod: `name` 1–60 chars trimmed, `category` ≤ 60 or null)
+- `templateMetaSchema` (Zod: `name` 1–40 chars trimmed, `category` ≤ 40, blank → null)
 - `sortTemplates(list: TemplateSummary[]): TemplateSummary[]` — last used first, never used after, then by name (`localeCompare("de")`).
 - `moveItem<T>(list: T[], index: number, direction: -1 | 1): T[]` — returns a new list; out-of-range moves return the list unchanged.
+- `nextTemplateName(existingNames: string[]): string` — "Neue Vorlage", else the first free "Neue Vorlage N" (case-insensitive). Used by Task 5, step 1.
 
-- [ ] **Step 1:** Write the tests first: sort order with nulls, same-time tie-break by name, umlaut sort, `moveItem` at both ends, schema trims and rejects empty names.
-- [ ] **Step 2:** Implement until `npm test --workspace packages/core` passes.
-- [ ] **Step 3: Commit** — `feat(core): template types, schema and sort helpers`.
+- [x] **Step 1:** Write the tests first: sort order with nulls, same-time tie-break by name, umlaut sort, `moveItem` at both ends, schema trims and rejects empty names.
+- [x] **Step 2:** Implement until `npm test --workspace packages/core` passes.
+- [x] **Step 3: Commit** — `feat(core): template types, schema and sort helpers`.
 
 ---
 
@@ -234,3 +235,9 @@ Vorlagen verwalten                  ← link to /templates
 - **Positions are renumbered 0..n-1** when the workout starts, so a skipped archived exercise leaves no gap.
 - **Verified locally:** all migrations applied in order on a fresh Postgres 16 with a minimal Supabase stand-in (`auth.uid()`, `anon` / `authenticated` roles, default grants). 13 behaviour and security tests passed with two real users, including "a user cannot link another user's exercise into their own template", which the self-aborting check cannot cover (the stranger has no `auth.users` row). The check fails as expected when RLS on `workout_templates` is switched off.
 - **Applied to Supabase on 2026-12-06** with the claude.ai Supabase connector (`apply_migration`). It recorded version `20261206204955`, so the file was renamed to match. `supabase/checks/workout_templates.sql` then returned `WORKOUT_TEMPLATE_CHECKS_PASSED` against the real database, and a follow-up query confirmed that no fixture rows were left. The security advisor shows no new warning.
+
+**Task 2 (2026-12-06)**
+
+- **Name and category are capped at 40 in Zod**, not 60 as in the database. Starting a template copies the category (or the name) into `workouts.category`, and `workoutMetaSchema` caps that at 40. A 41–60 character value would start fine and then make every later header edit of that workout fail. The database check stays at 60; the app is the stricter gate, as for `workouts.category`.
+- **Added `nextTemplateName`** (not in the original interface list) so the "Neue Vorlage 2" rule from Task 5 is a tested pure function.
+- **Typecheck note:** in a fresh checkout `apps/web` fails `tsc` with `Cannot find name 'LayoutProps'` until `npx next typegen` (or `next dev` / `next build`) has generated the route types. This was already so before this work.
