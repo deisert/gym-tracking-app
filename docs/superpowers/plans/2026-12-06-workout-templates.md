@@ -45,7 +45,7 @@ Failure modes the unit tests cannot reach, each pinned by a manual check in Task
 ### Task 1: Migration — tables, RLS, start function
 
 **Files:**
-- Create: `supabase/migrations/20261206000000_workout_templates.sql`
+- Create: `supabase/migrations/20261206204955_workout_templates.sql`
 
 **Interfaces produced:**
 - Tables `workout_templates`, `workout_template_exercises`.
@@ -233,4 +233,4 @@ Vorlagen verwalten                  ← link to /templates
 - **The start function refuses a null date** (`22004`) instead of falling back to `current_date`, which is UTC and would file a late-evening workout under the next day.
 - **Positions are renumbered 0..n-1** when the workout starts, so a skipped archived exercise leaves no gap.
 - **Verified locally:** all migrations applied in order on a fresh Postgres 16 with a minimal Supabase stand-in (`auth.uid()`, `anon` / `authenticated` roles, default grants). 13 behaviour and security tests passed with two real users, including "a user cannot link another user's exercise into their own template", which the self-aborting check cannot cover (the stranger has no `auth.users` row). The check fails as expected when RLS on `workout_templates` is switched off.
-- **Not yet done:** the migration is not applied to the Supabase project, and the check has not run there (the Supabase connection from this session failed). Do both before Task 4 is deployed.
+- **Applied to Supabase on 2026-12-06** with the claude.ai Supabase connector (`apply_migration`). It recorded version `20261206204955`, so the file was renamed to match. `supabase/checks/workout_templates.sql` then returned `WORKOUT_TEMPLATE_CHECKS_PASSED` against the real database, and a follow-up query confirmed that no fixture rows were left. The security advisor shows no new warning.
