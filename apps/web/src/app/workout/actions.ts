@@ -86,6 +86,39 @@ export async function startWorkout(localDate: string): Promise<never> {
 }
 
 /**
+ * Starts a workout from a template and opens it: the template's exercises,
+ * in order, with no sets (docs/superpowers/plans/2026-12-06-workout-templates.md).
+ *
+ * `start_workout_from_template` does the whole insert in one transaction, so
+ * a dropped connection never leaves a half-filled workout. The date comes
+ * from the client for the same reason as in `startWorkout`. A failure lands
+ * on the same `?error=start` message as an empty start.
+ */
+export async function startWorkoutFromTemplate(
+  templateId: string,
+  localDate: string
+): Promise<never> {
+  const supabase = await createServerSupabase();
+
+  const parsed = workoutMetaSchema.shape.performed_on.safeParse(localDate);
+  const performed_on = parsed.success ? parsed.data : todayInAppTimezone();
+
+  const { data, error } = await supabase.rpc("start_workout_from_template", {
+    p_template_id: templateId,
+    p_performed_on: performed_on,
+  });
+
+  if (error || typeof data !== "string") {
+    console.error("startWorkoutFromTemplate: rpc failed", { templateId }, error);
+    redirect("/?error=start");
+  }
+
+  revalidatePath("/");
+  revalidatePath("/templates");
+  redirect(`/workout/${data}`);
+}
+
+/**
  * Ends the logging session and sends the user back to the overview.
  *
  * A workout has no finished state — CONCEPT.md §2.4 keeps it "a dated
