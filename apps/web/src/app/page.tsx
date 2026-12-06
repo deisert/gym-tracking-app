@@ -1,8 +1,9 @@
 import { logout } from "@/app/login/actions";
-import { StartWorkoutButton } from "@/components/workout/start-workout-button";
+import { WorkoutStarter } from "@/components/workout/workout-starter";
 import { WorkoutList } from "@/components/workout/workout-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { listTemplates } from "@/lib/data/templates";
 import { countWorkoutsSince, listRecentWorkouts } from "@/lib/data/workouts";
 import { startOfWeekMonday, todayInAppTimezone } from "@gymtrack/core";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -11,8 +12,9 @@ import { createServerSupabase } from "@/lib/supabase/server";
  * Verlauf: the merged Today/History screen (DESIGN_SYSTEM.md §4).
  *
  * One screen, no separate landing page — starting a workout and browsing
- * past ones happen in the same place: "Start workout" up top, this week's
- * count directly under it, then the full reverse-chronological list.
+ * past ones happen in the same place: "Start workout" and the template chips
+ * up top, this week's count directly under them, then the full
+ * reverse-chronological list.
  */
 export default async function VerlaufPage({
   searchParams,
@@ -31,9 +33,10 @@ export default async function VerlaufPage({
     .maybeSingle();
 
   const weekStart = startOfWeekMonday(new Date(`${todayInAppTimezone()}T12:00:00`));
-  const [thisWeek, workouts] = await Promise.all([
+  const [thisWeek, workouts, templates] = await Promise.all([
     countWorkoutsSince(weekStart),
     listRecentWorkouts(100),
+    listTemplates(),
   ]);
 
   return (
@@ -52,7 +55,7 @@ export default async function VerlaufPage({
       </p>
 
       <div className="mt-6">
-        <StartWorkoutButton />
+        <WorkoutStarter templates={templates} />
         {error === "start" && (
           <p className="mt-2 text-sm text-destructive">
             Workout konnte nicht gestartet werden – versuch es noch einmal.

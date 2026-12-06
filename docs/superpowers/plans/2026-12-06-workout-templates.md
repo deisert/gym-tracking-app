@@ -2,7 +2,7 @@
 
 > **For agentic workers:** Steps use checkbox (`- [ ]`) syntax for tracking. Implement task by task, in order. Each task names the interfaces it produces for later tasks.
 
-**Status:** Tasks 1–2 implemented (2026-12-06). Tasks 3–7 planned. Deviations are in "Implementation notes" at the end.
+**Status:** implemented (2026-12-06). Manual QA passed on the branch preview; release goes through `staging`. Deviations are in "Implementation notes" at the end.
 
 **Goal:** The user defines templates ("Push Day", "Legs") that hold an ordered list of exercises. On the Verlauf screen, one tap on a template starts a workout that already contains these exercises, with no sets. The existing ghost values (last session per exercise) then show what to lift, so no exercise has to be picked by hand.
 
@@ -126,8 +126,8 @@ create index on workout_template_exercises (exercise_id);
 - `listTemplates(): Promise<TemplateSummary[]>` — one query with `workout_template_exercises ( id )` nested for the count, result through `sortTemplates`.
 - `getTemplateDetail(id: string): Promise<TemplateDetail | null>` — nested select with `exercises ( id, name, is_archived )`, sorted by `position`.
 
-- [ ] **Step 1:** Implement both. Log errors with `console.error` like `lib/data/workouts.ts`; return `[]` / `null` on failure.
-- [ ] **Step 2: Commit** — `feat(templates): data access`.
+- [x] **Step 1:** Implement both. Log errors with `console.error` like `lib/data/workouts.ts`; return `[]` / `null` on failure.
+- [x] **Step 2: Commit** — `feat(templates): data access`.
 
 ---
 
@@ -146,31 +146,31 @@ create index on workout_template_exercises (exercise_id);
 - `reorderTemplateExercises(templateId: string, orderedRowIds: string[]): Promise<ActionResult<null>>` — writes `position = index` for each row.
 - `startWorkoutFromTemplate(templateId: string, localDate: string): Promise<never>` in `workout/actions.ts` — calls the RPC, then `revalidatePath("/")` and `redirect("/workout/<id>")`. On error: `redirect("/?error=start")` (the Verlauf page already shows this message).
 
-- [ ] **Step 1:** Implement. Treat "0 rows changed" as failure, like `deleteWorkout` does (RLS hides foreign rows instead of raising).
-- [ ] **Step 2:** Every template action calls `revalidatePath("/templates")` and `revalidatePath("/")` (the chips show on the Verlauf screen).
-- [ ] **Step 3:** For the exercise picker inside the editor, reuse `findOrCreateExercise` so a new exercise can be created from the template editor too.
-- [ ] **Step 4: Commit** — `feat(templates): server actions and start from template`.
+- [x] **Step 1:** Implement. Treat "0 rows changed" as failure, like `deleteWorkout` does (RLS hides foreign rows instead of raising).
+- [x] **Step 2:** Every template action calls `revalidatePath("/templates")` and `revalidatePath("/")` (the chips show on the Verlauf screen).
+- [x] **Step 3:** For the exercise picker inside the editor, reuse `findOrCreateExercise` so a new exercise can be created from the template editor too.
+- [x] **Step 4: Commit** — `feat(templates): server actions and start from template`.
 
 ---
 
 ### Task 5: Template list and editor UI
 
 **Files:**
-- Create: `apps/web/src/app/templates/page.tsx` — list of templates (name, category, "5 Übungen"), "Neue Vorlage" button, swipe-to-delete with the existing `SwipeableRow`.
+- Create: `apps/web/src/app/templates/page.tsx` — list of templates (name, category, "5 Übungen", and on the right "zuletzt 4. Dez" / "nie genutzt" from `lastUsedAt`), "Neue Vorlage" button, swipe-to-delete with the existing `SwipeableRow`.
 - Create: `apps/web/src/app/templates/[id]/page.tsx` — server component: loads `getTemplateDetail` and `listExercises`, `notFound()` if null.
 - Create: `apps/web/src/components/templates/template-editor.tsx` — client component:
   - Name and category inputs, saved on blur (same pattern as `WorkoutHeader`).
   - Ordered exercise list. Each row: name, ↑ / ↓ buttons (`min-h-12`, `aria-label` "Nach oben" / "Nach unten"), remove button. Archived rows greyed out with "archiviert".
   - "Übung hinzufügen" opens the exercise selection (see next file).
   - Optimistic order change with `moveItem`; on failure, revert and show the error under the list.
-- Create: `apps/web/src/components/templates/template-exercise-picker.tsx` — a copy of the dialog part of `ExercisePicker`, but it calls `addTemplateExercise`, stays open after each add (for fast multi-select), and hides exercises that are already in the template. If the copy grows past ~30 shared lines, extract the shared search list from `ExercisePicker` into `components/workout/exercise-search-list.tsx` instead.
+- Create: `apps/web/src/components/templates/template-exercise-picker.tsx` — a copy of the dialog part of `ExercisePicker`, but it calls `addTemplateExercise`, stays open after each add (for fast multi-select), hides exercises that are already in the template, and shows a live counter ("3 Übungen hinzugefügt", `aria-live="polite"`) next to a "Fertig" button that closes it. If the copy grows past ~30 shared lines, extract the shared search list from `ExercisePicker` into `components/workout/exercise-search-list.tsx` instead.
 - The entry point to `/templates` is the link "Vorlagen verwalten" under the quick-start chips (Task 6). No new bottom tab.
 
-- [ ] **Step 1:** List page and "Neue Vorlage" (creates with name "Neue Vorlage", then opens the editor with the name field focused; a second one gets "Neue Vorlage 2").
-- [ ] **Step 2:** Editor with meta fields and exercise list.
-- [ ] **Step 3:** Template exercise picker.
-- [ ] **Step 4:** `npm run lint && npm run typecheck`.
-- [ ] **Step 5: Commit** — `feat(templates): list and editor`.
+- [x] **Step 1:** List page and "Neue Vorlage" (creates with name "Neue Vorlage", then opens the editor with the name field focused; a second one gets "Neue Vorlage 2").
+- [x] **Step 2:** Editor with meta fields and exercise list.
+- [x] **Step 3:** Template exercise picker.
+- [x] **Step 4:** `npm run lint && npm run typecheck`.
+- [x] **Step 5: Commit** — `feat(templates): list and editor`.
 
 ---
 
@@ -189,18 +189,18 @@ Mit Vorlage starten                 ← small label, only if templates exist
 Vorlagen verwalten                  ← link to /templates
 ```
 
-- [ ] **Step 1:** Chips call `startWorkoutFromTemplate(id, localDateString(new Date()))` inside `startTransition(async () => { await … })`. While pending: all chips and the main button disabled, the tapped chip shows "Startet …".
-- [ ] **Step 2:** No templates: no chip row, only the link "Vorlage anlegen" → `/templates`.
-- [ ] **Step 3:** `npm run lint && npm run typecheck && npm test`.
-- [ ] **Step 4: Commit** — `feat(templates): quick start chips on Verlauf`.
+- [x] **Step 1:** Chips call `startWorkoutFromTemplate(id, localDateString(new Date()))` inside `startTransition(async () => { await … })`. While pending: all chips and the main button disabled, the tapped chip shows "Startet …".
+- [x] **Step 2:** No templates: no chip row, only the link "Vorlage anlegen" → `/templates`.
+- [x] **Step 3:** `npm run lint && npm run typecheck && npm test`.
+- [x] **Step 4: Commit** — `feat(templates): quick start chips on Verlauf`.
 
 ---
 
 ### Task 7: Manual QA and docs
 
-- [ ] **Step 1:** Run the manual test checklist below on a phone (or the iPhone emulation in Chromium) against a preview deployment.
-- [ ] **Step 2:** `FEATURE_BACKLOG.md`: mark product idea #1 and rank #1 as done with the date and a link to this plan. `CONCEPT.md` §3: move templates from "Out (v2+)" to done.
-- [ ] **Step 3: Commit** — `docs(templates): mark templates done`.
+- [x] **Step 1:** Run the manual test checklist below on a phone (or the iPhone emulation in Chromium) against a preview deployment.
+- [x] **Step 2:** `FEATURE_BACKLOG.md`: mark product idea #1 and rank #1 as done with the date and a link to this plan. `CONCEPT.md` §3: move templates from "Out (v2+)" to done.
+- [x] **Step 3: Commit** — `docs(templates): mark templates done`.
 
 **Manual test checklist**
 
@@ -241,3 +241,24 @@ Vorlagen verwalten                  ← link to /templates
 - **Name and category are capped at 40 in Zod**, not 60 as in the database. Starting a template copies the category (or the name) into `workouts.category`, and `workoutMetaSchema` caps that at 40. A 41–60 character value would start fine and then make every later header edit of that workout fail. The database check stays at 60; the app is the stricter gate, as for `workouts.category`.
 - **Added `nextTemplateName`** (not in the original interface list) so the "Neue Vorlage 2" rule from Task 5 is a tested pure function.
 - **Typecheck note:** in a fresh checkout `apps/web` fails `tsc` with `Cannot find name 'LayoutProps'` until `npx next typegen` (or `next dev` / `next build`) has generated the route types. This was already so before this work.
+
+**Task 3 (2026-12-06)**
+
+- **The mapping is split from the queries**, like `exercise-detail`: pure `toTemplateSummaries` / `toTemplateDetail` in `apps/web/src/lib/templates.ts` (8 tests), and the `server-only` queries in `apps/web/src/lib/data/templates.ts`.
+- **The editor order matches the start function exactly** (position, then `created_at`, then `id`), so the editor never shows an order that the started workout would not have.
+- **Embeds checked against the real schema:** each nested select follows exactly one foreign key (`workout_template_exercises_template_id_fkey`, `workout_template_exercises_exercise_id_fkey`), so PostgREST resolves them without ambiguity.
+- **Task 5 picks up two details from the design overview:** "zuletzt …" on the template list, and the add counter with a "Fertig" button in the exercise picker.
+
+**Tasks 4–6 (2026-12-06)**
+
+- **`createTemplate()` takes no input.** It picks the name with `nextTemplateName` and retries once if a second tab took the same name in between (unique index). The client then opens `/templates/[id]?neu=1`, which focuses and selects the name field.
+- **`addTemplateExercise` returns `{ id, position }`**, so the editor shows the new row without a reload. `reorderTemplateExercises` validates the ids with `z.guid()`: Zod 4's `uuid()` checks the version digit and would refuse valid ids.
+- **`formatLastUsed`** (in `apps/web/src/lib/templates.ts`, 5 tests) gives "zuletzt heute / gestern / 4. Dez" or "nie genutzt", with the day taken in Berlin time.
+- **Creating a new exercise from the template picker** refuses one that is already in the template, before the insert.
+- **Task 6 uses a new `WorkoutStarter`** on Verlauf instead of `StartWorkoutButton`: the button and the chips share one transition, so no second start can happen while one is in flight. The dashboard keeps `StartWorkoutButton`.
+- **Not checked in a browser in this session:** the session has no login to the app. The checklist in Task 7 runs on the staging preview.
+
+**Task 7 (2026-12-06)**
+
+- **Manual QA ran on the Vercel preview of the feature branch**, not on staging: the user tested create, edit, reorder, the picker, quick start, "zuletzt heute" and delete, and confirmed with "passt". The preview uses the shared production database.
+- **Release path:** PR from the feature branch to `staging`, then `staging` → `main`, then `git push origin origin/main:staging` (`AGENTS.md`).
