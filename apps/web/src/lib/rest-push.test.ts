@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const subscription = { endpoint: "https://web.push.apple.com/abc", keys: { p256dh: "a", auth: "b" } };
 const workoutId = "3f0f7c6e-6a53-4c0b-9d0e-0d5a4f5f1c11";
+const onLost = vi.fn();
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Requests in the order they reached the network, each answered by hand. */
 let requests: { method: string; body: unknown; keepalive: boolean; settle: () => void }[];
 let current: object | null;
+let hasWorker: boolean;
 
 async function load() {
   vi.resetModules();
@@ -14,11 +16,14 @@ async function load() {
 }
 
 beforeEach(() => {
+  onLost.mockClear();
   requests = [];
   current = subscription;
+  hasWorker = true;
   vi.stubGlobal("navigator", {
     serviceWorker: {
-      getRegistration: async () => ({ pushManager: { getSubscription: async () => current } }),
+      getRegistration: async () =>
+        hasWorker ? { pushManager: { getSubscription: async () => current } } : undefined,
     },
   });
   vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
@@ -39,7 +44,7 @@ afterEach(() => {
 describe("rest push requests", () => {
   it("posts the end time with this device's subscription, surviving a page freeze", async () => {
     const { scheduleRestPush } = await load();
-    scheduleRestPush(1_000, workoutId);
+    scheduleRestPush(1_000, workoutId, onLost);
     await flush();
     expect(requests).toMatchObject([
       { method: "POST", body: { endsAt: 1_000, workoutId, subscription }, keepalive: true },
@@ -48,7 +53,7 @@ describe("rest push requests", () => {
 
   it("never lets a cancel overtake a slow schedule", async () => {
     const { scheduleRestPush, cancelRestPush } = await load();
-    scheduleRestPush(1_000, workoutId);
+    scheduleRestPush(1_000, workoutId, onLost);
     cancelRestPush();
     await flush();
     expect(requests.map((request) => request.method)).toEqual(["POST"]);
@@ -64,12 +69,23 @@ describe("rest push requests", () => {
     expect(requests).toEqual([]);
   });
 
-  it("does nothing without a subscription", async () => {
+  // Otherwise the switch would stay on while no signal ever arrives.
+  it("reports a lost subscription instead of sending", async () => {
     current = null;
     const { scheduleRestPush } = await load();
-    scheduleRestPush(1_000, workoutId);
+    scheduleRestPush(1_000, workoutId, onLost);
     await flush();
     expect(requests).toEqual([]);
+    expect(onLost).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not mistake a service worker that is still starting for a lost subscription", async () => {
+    hasWorker = false;
+    const { scheduleRestPush } = await load();
+    scheduleRestPush(1_000, workoutId, onLost);
+    await flush();
+    expect(requests).toEqual([]);
+    expect(onLost).not.toHaveBeenCalled();
   });
 
   it("keeps working after a failed request", async () => {
@@ -79,10 +95,10 @@ describe("rest push requests", () => {
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("offline");
     });
-    scheduleRestPush(1_000, workoutId);
+    scheduleRestPush(1_000, workoutId, onLost);
     await flush();
     vi.stubGlobal("fetch", working);
-    scheduleRestPush(2_000, workoutId);
+    scheduleRestPush(2_000, workoutId, onLost);
     await flush();
     expect(requests).toMatchObject([{ method: "POST", body: { endsAt: 2_000 } }]);
   });

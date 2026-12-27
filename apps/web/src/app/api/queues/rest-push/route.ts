@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { handleCallback } from "@vercel/queue";
 import { sendNotification, WebPushError } from "web-push";
 
-import type { RestPushSubscription } from "@gymtrack/core";
+import type { RestPushMessage, RestPushSubscription } from "@gymtrack/core";
 import { deliverRestPush } from "@/lib/rest-push-delivery";
 
 /** The wait before the end (REST_PUSH_WAKE_EARLY_SECONDS) plus room for slow networks. */
@@ -46,12 +46,12 @@ async function push(subscription: RestPushSubscription, payload: string): Promis
 }
 
 /** Queue consumer for the "rest-push" topic (see vercel.json); private on Vercel. */
-export const POST = handleCallback(async (message) => {
+export const POST = handleCallback<RestPushMessage>(async (message) => {
   const outcome = await deliverRestPush(message, {
     now: Date.now,
     sleep: (ms) => sleep(ms),
     claim,
     push,
   });
-  console.log("rest-push:", outcome);
+  console.log("rest-push:", outcome, Date.now() - message?.endsAt, "ms after the end");
 });

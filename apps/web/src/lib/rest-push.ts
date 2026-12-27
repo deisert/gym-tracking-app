@@ -69,13 +69,20 @@ function request(init: RequestInit): Promise<Response> {
   });
 }
 
-/** Tells the server when to notify this device, replacing any earlier end time. */
-export function scheduleRestPush(endsAt: number, workoutId: string): void {
+/**
+ * Tells the server when to notify this device, replacing any earlier end time.
+ * `onLost` runs when the browser no longer has a subscription to notify.
+ */
+export function scheduleRestPush(endsAt: number, workoutId: string, onLost: () => void): void {
   isScheduled = true;
   enqueue(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
-    const subscription = await registration?.pushManager.getSubscription();
-    if (!subscription) return null;
+    if (!registration) return null;
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      onLost();
+      return null;
+    }
     return request({
       method: "POST",
       headers: { "Content-Type": "application/json" },

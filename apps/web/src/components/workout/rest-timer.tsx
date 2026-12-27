@@ -189,6 +189,10 @@ export function RestTimerProvider({
     };
   }, [enabled, prefs.sound]);
 
+  const setNotify = useCallback((next: boolean) => {
+    writePrefs({ ...prefsRef.current, notify: next });
+  }, []);
+
   // Keeps the server's push in step with the countdown. Everything that starts,
   // moves or ends one goes through `endsAt`, so this is the only place.
   useEffect(() => {
@@ -202,7 +206,7 @@ export function RestTimerProvider({
     const sync = () => {
       const isNearEnd = endsAt - Date.now() <= REST_PUSH_FOREGROUND_CANCEL_MS;
       if (isNearEnd && !document.hidden) cancelRestPush();
-      else scheduleRestPush(endsAt, workoutId);
+      else scheduleRestPush(endsAt, workoutId, () => setNotify(false));
     };
     sync();
     document.addEventListener("visibilitychange", sync);
@@ -211,7 +215,7 @@ export function RestTimerProvider({
       document.removeEventListener("visibilitychange", sync);
       clearTimeout(nearEnd);
     };
-  }, [endsAt, notify, workoutId]);
+  }, [endsAt, notify, setNotify, workoutId]);
   // Leaving the workout drops the countdown, so its push must not arrive either.
   useEffect(() => () => cancelRestPush(), []);
 
@@ -248,9 +252,6 @@ export function RestTimerProvider({
   }, []);
   const setSound = useCallback((next: boolean) => {
     writePrefs({ ...prefsRef.current, sound: next });
-  }, []);
-  const setNotify = useCallback((next: boolean) => {
-    writePrefs({ ...prefsRef.current, notify: next });
   }, []);
 
   const start = useCallback(() => {
