@@ -1,4 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "nextjs"
+  "framework": "nextjs",
+  "functions": {
+    "src/app/api/queues/rest-push/route.ts": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "rest-push",
+          "retryAfterSeconds": 5,
+          "maxDeliveries": 3
+        }
+      ]
+    }
+  }
 }
