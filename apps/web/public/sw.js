@@ -51,3 +51,35 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// The rest is over and the phone is locked. Every push must end in a visible
+// notification, whatever the payload looks like: iOS revokes the permission of
+// a site that swallows one.
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data?.json() ?? {};
+  } catch {
+    // Keep the defaults.
+  }
+  const lateSeconds = Math.floor((Date.now() - payload.endsAt) / 1000);
+
+  event.waitUntil(
+    self.registration.showNotification("Pause vorbei", {
+      body: lateSeconds >= 2 ? `Seit ${lateSeconds} s vorbei.` : "Weiter mit dem nächsten Satz.",
+      tag: "rest-timer",
+      renotify: true,
+      icon: "/icon-192.png",
+      data: { url: payload.workoutId ? `/workout/${payload.workoutId}` : "/" },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: "window", includeUncontrolled: true })
+      .then(([open]) => (open ? open.focus() : self.clients.openWindow(event.notification.data.url)))
+  );
+});

@@ -46,7 +46,9 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  // `api/queues/` is called by Vercel Queues, which has no session; its trigger
+  // in vercel.json makes those routes unreachable from outside.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api/queues/|_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
