@@ -13,6 +13,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 `main` ist Produktion. `staging` ist die Vorstufe und muss ein direkter Vorfahre
 von `main` bleiben — nie eigenständig weiterlaufen.
 
+**Vor jeder Arbeit:** `git fetch origin` ausführen. Dann `main` und `staging`
+lokal per Fast-Forward aktualisieren. Wenn kein Fast-Forward möglich ist,
+stoppen und nachfragen.
+
 **Ablauf für jede Änderung:**
 
 1. Feature-Branch von `staging` abzweigen (nicht von `main`).
