@@ -41,11 +41,14 @@ export function clampRestSeconds(seconds: number): number {
 export type RestTimerPrefs = {
   seconds: number;
   sound: boolean;
+  /** Push notification at the end while the phone is locked; opt-in. */
+  notify: boolean;
 };
 
 export const DEFAULT_REST_TIMER_PREFS: RestTimerPrefs = {
   seconds: REST_TIMER_SECONDS,
   sound: true,
+  notify: false,
 };
 
 /**
@@ -63,10 +66,11 @@ export function parseRestTimerPrefs(raw: string | null): RestTimerPrefs {
   }
   if (typeof value !== "object" || value === null) return DEFAULT_REST_TIMER_PREFS;
 
-  const { seconds, sound } = value as Record<string, unknown>;
+  const { seconds, sound, notify } = value as Record<string, unknown>;
   return {
     seconds:
       typeof seconds === "number" ? clampRestSeconds(seconds) : DEFAULT_REST_TIMER_PREFS.seconds,
     sound: typeof sound === "boolean" ? sound : DEFAULT_REST_TIMER_PREFS.sound,
+    notify: typeof notify === "boolean" ? notify : DEFAULT_REST_TIMER_PREFS.notify,
   };
 }

@@ -81,6 +81,7 @@ describe("parseRestTimerPrefs", () => {
     expect(parseRestTimerPrefs('{"seconds":90,"sound":false}')).toEqual({
       seconds: 90,
       sound: false,
+      notify: false,
     });
   });
 
@@ -94,7 +95,17 @@ describe("parseRestTimerPrefs", () => {
     expect(parseRestTimerPrefs('{"seconds":"90","sound":false}')).toEqual({
       seconds: REST_TIMER_SECONDS,
       sound: false,
+      notify: false,
     });
-    expect(parseRestTimerPrefs('{"seconds":9999}')).toEqual({ seconds: 600, sound: true });
+    expect(parseRestTimerPrefs('{"seconds":9999}')).toEqual({
+      seconds: 600,
+      sound: true,
+      notify: false,
+    });
+  });
+
+  it("only notifies after an explicit yes", () => {
+    expect(parseRestTimerPrefs('{"notify":true}').notify).toBe(true);
+    expect(parseRestTimerPrefs('{"notify":"yes"}').notify).toBe(false);
   });
 });
