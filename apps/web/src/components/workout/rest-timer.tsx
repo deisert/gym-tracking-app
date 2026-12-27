@@ -18,6 +18,13 @@ import { setRestTimerEnabled } from "@/app/workout/actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { playDing, unlockDing } from "@/lib/ding";
+import {
+  cancelRestPush,
+  enableRestPush,
+  getRestPushSupport,
+  hasRestPushPermission,
+  scheduleRestPush,
+} from "@/lib/rest-push";
 import { cn } from "@/lib/utils";
 import {
   clampRestSeconds,
@@ -27,7 +34,9 @@ import {
   REST_MAX_SECONDS,
   REST_MIN_SECONDS,
   REST_PRESET_SECONDS,
+  REST_PUSH_FOREGROUND_CANCEL_MS,
   REST_STEP_SECONDS,
+  restEndedUnseen,
   restRemainingSeconds,
   type RestTimerPrefs,
 } from "@gymtrack/core";
@@ -36,11 +45,11 @@ import {
 const TICK_MS = 250;
 
 // ---------------------------------------------------------------------------
-// Device preferences (duration, sound)
+// Device preferences (duration, sound, notification)
 //
-// The on/off switch is per workout and lives in the database. Duration and
-// sound are about the lifter and their phone, not one session, so they stay in
-// localStorage and carry over to every workout on this device.
+// The on/off switch is per workout and lives in the database. The rest is
+// about the lifter and their phone, not one session, so it stays in
+// localStorage and carries over to every workout on this device.
 // ---------------------------------------------------------------------------
 
 const PREFS_KEY = "gymtrack:rest-timer";
@@ -88,6 +97,18 @@ function useRestTimerPrefs(): RestTimerPrefs {
   return useMemo(() => parseRestTimerPrefs(raw), [raw]);
 }
 
+/** Re-reads on return to the app: the permission is changed in the phone settings. */
+function subscribePermission(onChange: () => void): () => void {
+  window.addEventListener(PREFS_EVENT, onChange);
+  document.addEventListener("visibilitychange", onChange);
+  return () => {
+    window.removeEventListener(PREFS_EVENT, onChange);
+    document.removeEventListener("visibilitychange", onChange);
+  };
+}
+
+const neverChanges = () => () => {};
+
 // ---------------------------------------------------------------------------
 // Context
 // ---------------------------------------------------------------------------
@@ -102,12 +123,15 @@ type RestTimer = {
   /** Whether the end of a countdown dings. */
   sound: boolean;
   setSound: (next: boolean) => void;
+  /** Whether a locked phone gets a push at the end; false without the permission. */
+  notify: boolean;
+  setNotify: (next: boolean) => void;
   /** Starts (or restarts) the countdown; does nothing while the switch is off. */
   start: () => void;
   extend: () => void;
   skip: () => void;
   /** The countdown ran out: ding (if wanted), vibrate, hide the bar. */
-  finish: () => void;
+  finish: (endedAt: number) => void;
   /** Epoch ms the countdown ends at, null while none runs. */
   endsAt: number | null;
 };
@@ -128,15 +152,23 @@ export function RestTimerProvider({
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const prefs = useRestTimerPrefs();
+  const hasPermission = useSyncExternalStore(
+    subscribePermission,
+    hasRestPushPermission,
+    () => false,
+  );
+  const notify = prefs.notify && hasPermission;
 
   // `start` is called from `SetList.commit`, which must not be rebuilt on
   // every toggle — so it reads the switch (and prefs) from refs instead of
   // closing over them.
   const enabledRef = useRef(enabled);
   const prefsRef = useRef(prefs);
+  const notifyRef = useRef(notify);
   useEffect(() => {
     prefsRef.current = prefs;
-  }, [prefs]);
+    notifyRef.current = notify;
+  }, [prefs, notify]);
   // The last value the server acknowledged. A failed toggle reverts to this, not
   // to the value before the tap: with two toggles in flight the latter is stale.
   const confirmedRef = useRef(initialEnabled);
@@ -156,6 +188,32 @@ export function RestTimerProvider({
       document.removeEventListener("keydown", unlock, true);
     };
   }, [enabled, prefs.sound]);
+
+  // Keeps the server's push in step with the countdown. Everything that starts,
+  // moves or ends one goes through `endsAt`, so this is the only place.
+  useEffect(() => {
+    if (endsAt === null || !notify) {
+      cancelRestPush();
+      return;
+    }
+    // An open app dings itself, so shortly before the end it calls the push
+    // off. Hiding the page schedules again: that restores a push called off in
+    // the last seconds, and is a second chance after bad reception.
+    const sync = () => {
+      const isNearEnd = endsAt - Date.now() <= REST_PUSH_FOREGROUND_CANCEL_MS;
+      if (isNearEnd && !document.hidden) cancelRestPush();
+      else scheduleRestPush(endsAt, workoutId);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    const nearEnd = setTimeout(sync, endsAt - Date.now() - REST_PUSH_FOREGROUND_CANCEL_MS + 50);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      clearTimeout(nearEnd);
+    };
+  }, [endsAt, notify, workoutId]);
+  // Leaving the workout drops the countdown, so its push must not arrive either.
+  useEffect(() => () => cancelRestPush(), []);
 
   const setEnabled = useCallback(
     (next: boolean) => {
@@ -191,6 +249,9 @@ export function RestTimerProvider({
   const setSound = useCallback((next: boolean) => {
     writePrefs({ ...prefsRef.current, sound: next });
   }, []);
+  const setNotify = useCallback((next: boolean) => {
+    writePrefs({ ...prefsRef.current, notify: next });
+  }, []);
 
   const start = useCallback(() => {
     if (enabledRef.current) setEndsAt(Date.now() + prefsRef.current.seconds * 1000);
@@ -199,9 +260,12 @@ export function RestTimerProvider({
     setEndsAt((current) => (current === null ? null : current + REST_EXTEND_SECONDS * 1000));
   }, []);
   const skip = useCallback(() => setEndsAt(null), []);
-  const finish = useCallback(() => {
-    if (prefsRef.current.sound) playDing();
-    navigator.vibrate?.([200, 100, 200]);
+  const finish = useCallback((endedAt: number) => {
+    // The push already told a locked phone; dinging again on unlock is noise.
+    if (!(notifyRef.current && restEndedUnseen(endedAt, Date.now()))) {
+      if (prefsRef.current.sound) playDing();
+      navigator.vibrate?.([200, 100, 200]);
+    }
     setEndsAt(null);
   }, []);
 
@@ -214,13 +278,29 @@ export function RestTimerProvider({
       setSeconds,
       sound: prefs.sound,
       setSound,
+      notify,
+      setNotify,
       start,
       extend,
       skip,
       finish,
       endsAt,
     }),
-    [enabled, error, setEnabled, prefs, setSeconds, setSound, start, extend, skip, finish, endsAt],
+    [
+      enabled,
+      error,
+      setEnabled,
+      prefs,
+      setSeconds,
+      setSound,
+      notify,
+      setNotify,
+      start,
+      extend,
+      skip,
+      finish,
+      endsAt,
+    ],
   );
 
   return <RestTimerContext.Provider value={value}>{children}</RestTimerContext.Provider>;
@@ -359,6 +439,8 @@ function RestTimerSheet({
           }}
         />
 
+        <NotifyRow />
+
         <Button
           type="button"
           size="lg"
@@ -369,6 +451,42 @@ function RestTimerSheet({
         </Button>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function NotifyRow() {
+  const { notify, setNotify } = useRestTimer();
+  const support = useSyncExternalStore(neverChanges, getRestPushSupport, () => "unsupported");
+  const [error, setError] = useState<string | null>(null);
+
+  if (support === "unsupported") return null;
+  if (support === "needs-install") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Mitteilungen gehen nur in der installierten App: Teilen → Zum Home-Bildschirm.
+      </p>
+    );
+  }
+
+  return (
+    <div>
+      <SwitchRow
+        label="Mitteilung bei gesperrtem Handy"
+        description="Am Ende der Pause, mit dem Mitteilungston deines Handys."
+        checked={notify}
+        onChange={async (next) => {
+          setError(null);
+          const result = next ? await enableRestPush() : null;
+          if (result?.ok === false) setError(result.error);
+          else setNotify(next);
+        }}
+      />
+      {error && (
+        <p role="alert" className="mt-1 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -433,7 +551,7 @@ function Countdown({ endsAt }: { endsAt: number }) {
     const tick = () => {
       const current = Date.now();
       if (current >= endsAt) {
-        finish();
+        finish(endsAt);
         return;
       }
       setNow(current);
